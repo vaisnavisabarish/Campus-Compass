@@ -5,6 +5,8 @@ import { BrowserRouter } from 'react-router-dom'
 import './game.css'
 import './responsive.css'
 import './adventure.css'
+import './polish.css'
+import './treasure-discovery.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

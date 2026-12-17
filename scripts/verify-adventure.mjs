@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
+import { verifyTreasureGameplay } from './treasure-regressions.mjs'
 import { MemoryRouter } from 'react-router-dom'
 
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
+const server = await createServer({ cacheDir: 'node_modules/.vite-verification', server: { middlewareMode: true }, appType: 'custom' })
 try {
-  const { dayKey, makeBoard, refreshDay, readPlayer, buy, dig, catchFish } = await server.ssrLoadModule('/src/data/adventureModel.ts')
+  const model = await server.ssrLoadModule('/src/data/adventureModel.ts')
+  const { dayKey, makeBoard, refreshDay, readPlayer, buy, dig, catchFish } = model
   const storage = new Map()
   globalThis.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) }
   assert.equal(dayKey(new Date('2026-12-17T18:29:59Z')), '2026-12-17')
@@ -18,7 +20,7 @@ try {
     const board = makeBoard(date)
     assert.deepEqual(board, makeBoard(date), 'same day must produce the same board')
     assert.equal(board.tiles.length, board.cols * board.rows)
-    assert.ok(board.tiles.filter(Boolean).every(r => r.coins > 0))
+    assert.ok(board.treasures.every(t => t.reward.coins > 0))
     if (previous) assert.notEqual(board.theme, previous.theme, 'theme changes daily')
     themes.add(board.theme); sizes.add(`${board.cols}x${board.rows}`); previous = board
   }
@@ -31,7 +33,7 @@ try {
   assert.deepEqual(buy({ ...p, rod: 3 }, 'rod'), { ...p, rod: 3 })
   const upgraded = buy(p, 'rod')
   assert.equal(upgraded.coins, 100); assert.equal(upgraded.points, 455); assert.equal(upgraded.rod, 1)
-  const board = makeBoard(p.day), index = board.tiles.findIndex(Boolean), reward = board.tiles[index]
+  const board = p.board, single = board.treasures.find(t => t.type === 'single'), index = single.tileIds[0], reward = single.reward
   const opened = dig(p, index, p.day)
   assert.equal(opened.pickaxes, 9); assert.equal(opened.coins, 250 + reward.coins); assert.equal(opened.points, p.points)
   assert.equal(opened.totalDigs, 1); assert.deepEqual(dig(opened, index, p.day), opened)
@@ -51,12 +53,14 @@ try {
   assert.deepEqual(catchFish({ ...p, bait: 0 }, 0, false), { ...p, bait: 0 })
   const premium = buy(p, 'premium'), rare = catchFish(premium, 3, true)
   assert.equal(rare.premiumBait, 2); assert.equal(rare.bait, premium.bait)
-  const special = board.tiles.findIndex(r => r?.coupon)
-  if (special !== -1) {
-    const found = dig(p, special, p.day)
+  const special = board.treasures.find(t => t.type === 'special')
+  if (special) {
+    let found = p
+    for (const id of special.tileIds) found = dig(found, id, p.day)
     assert.equal(found.coupons.length, 1); assert.ok(Date.parse(found.coupons[0].expiry) > Date.now())
-    assert.equal(dig(found, special, p.day).coupons.length, 1)
+    assert.equal(dig(found, special.tileIds[0], p.day).coupons.length, 1)
   }
+  verifyTreasureGameplay(model)
   localStorage.setItem('swiggy-adventures-v1', JSON.stringify(opened))
   assert.deepEqual(readPlayer(), opened, 'reload preserves discoveries and economy')
   localStorage.setItem('swiggy-adventures-v1', 'broken json')

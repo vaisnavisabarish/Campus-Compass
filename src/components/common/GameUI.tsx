@@ -1,12 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Coins, Sparkles, X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef } from 'react'
+import { AnimatedNumber } from './GameEffects'
+import { createPortal } from 'react-dom'
 
 export function CurrencyPill({ kind, value }: { kind: 'points' | 'coins'; value: string }) {
   return (
     <div className={`currency-pill currency-${kind}`} aria-label={`${kind === 'points' ? 'Swiggy Points' : 'Adventure Coins'}: ${value}`}>
       <span className="currency-icon">{kind === 'points' ? <Sparkles size={16} /> : <Coins size={16} />}</span>
-      <span className="currency-copy"><small>{kind === 'points' ? 'SWIGGY POINTS' : 'ADVENTURE COINS'}</small><strong>{value}</strong></span>
+      <span className="currency-copy"><small>{kind === 'points' ? 'SWIGGY POINTS' : 'ADVENTURE COINS'}</small><strong><AnimatedNumber value={Number(value)} /></strong></span>
       <span className="currency-add" aria-hidden="true">+</span>
     </div>
   )
@@ -47,14 +49,15 @@ export function Modal({ title, children, onClose }: { title: string; children: R
     return () => { window.removeEventListener('keydown', handleKey); document.body.style.overflow = oldOverflow; previous?.focus() }
   }, [])
 
-  return (
-    <AnimatePresence>
+  if (typeof document === 'undefined') return null
+  return createPortal(
+    <AnimatePresence propagate>
       <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
         <motion.section ref={panel} tabIndex={-1} className="modal-panel" role="dialog" aria-modal="true" aria-label={title} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }}>
           <button type="button" className="icon-button modal-close" aria-label="Close preview" onClick={onClose}><X size={19} /></button>
           <p className="eyebrow">SWIGGY ADVENTURES</p><h2>{title}</h2>{children}
         </motion.section>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>, document.body
   )
 }

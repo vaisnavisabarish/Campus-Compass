@@ -1,35 +1,32 @@
+import { makeBoard, discoveryAt, type TreasureBoard, type TreasureProgress } from './treasureBoard'
+export { makeBoard } from './treasureBoard'
+export type { TreasureReward as Treasure } from './treasureBoard'
 
 export function dayKey(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 export type Coupon = { id: string; value: number; expiry: string; redeemed: boolean }
 type Entry = { id: string; title: string; amount: number; currency: 'SP' | 'AC'; status: 'Approved' | 'Pending' }
-export type Player = { points: number; coins: number; pickaxes: number; bait: number; premiumBait: number; rod: number; fish: number[]; coupons: Coupon[]; history: Entry[]; day: string; dug: number[]; totalDigs: number }
-export type Treasure = { kind: string; coins: number; coupon?: number }
-export function makeBoard(day: string) {
-  let seed = Array.from(day).reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)
-  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
-  const variant = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000) % 5
-  const [cols, rows] = [[4, 4], [5, 4], [5, 5], [6, 5], [6, 6]][variant]!
-  const irregular = random() > .4
-  const tiles = Array.from({ length: cols * rows }, (_, i) => {
-    const missing = irregular && [0, cols - 1, cols * (rows - 1)].includes(i)
-    const roll = random()
-    const reward: Treasure = roll < .46 ? { kind: 'Small coin pile', coins: 10 } : roll < .75 ? { kind: 'Medium coin pile', coins: 25 } : roll < .9 ? { kind: 'Large coin pile', coins: 60 } : roll < .97 ? { kind: 'Gold chest', coins: 120 } : { kind: 'Special chest', coins: 80, coupon: 50 }
-    return missing ? null : reward
-  })
-  return { cols, rows, theme: variant, tiles }
-}
-const initial = (): Player => ({ points: 500, coins: 250, pickaxes: 5, bait: 3, premiumBait: 0, rod: 0, fish: [0, 0, 0, 0], coupons: [], day: dayKey(), dug: [], totalDigs: 0, history: [
+export type Player = { points: number; coins: number; pickaxes: number; bait: number; premiumBait: number; rod: number; fish: number[]; coupons: Coupon[]; history: Entry[]; day: string; dug: number[]; totalDigs: number; board: TreasureBoard; treasureProgress: Record<string, TreasureProgress> }
+const initial = (): Player => ({ points: 500, coins: 250, pickaxes: 5, bait: 3, premiumBait: 0, rod: 0, fish: [0, 0, 0, 0], coupons: [], day: dayKey(), dug: [], totalDigs: 0, board: makeBoard(dayKey()), treasureProgress: {}, history: [
   { id: 'welcome', title: 'Welcome demo balance', amount: 500, currency: 'SP', status: 'Approved' },
   { id: 'coins', title: 'Starter adventure balance', amount: 250, currency: 'AC', status: 'Approved' },
   { id: 'pending', title: 'Quality recommendation · simulated', amount: 40, currency: 'SP', status: 'Pending' },
 ] })
-export function refreshDay(p: Player, day = dayKey()): Player { return p.day === day ? p : { ...p, day, dug: [] } }
+export function refreshDay(p: Player, day = dayKey()): Player {
+  if (p.day !== day) return { ...p, day, dug: [], board: makeBoard(day), treasureProgress: {} }
+  if (!p.board || p.board.version !== 2 || p.board.day !== day) {
+    // Legacy saves retain earned rewards and consumed tools. Previously cleared stones are
+    // excluded from new placements, so upgrading cannot award an old discovery again.
+    const board = makeBoard(day, p.dug)
+    return { ...p, board, dug: p.dug.filter(id => !!board.tiles[id]), treasureProgress: {} }
+  }
+  return p
+}
 export function readPlayer(): Player {
   try {
     const p = JSON.parse(localStorage.getItem('swiggy-adventures-v1') || 'null') as Player | null
-    if (p && ['points', 'coins', 'pickaxes', 'bait', 'premiumBait', 'rod'].every(k => Number.isInteger(p[k as keyof Player]) && Number(p[k as keyof Player]) >= 0) && Array.isArray(p.dug) && Array.isArray(p.history) && Array.isArray(p.coupons) && Array.isArray(p.fish) && p.fish.length === 4) return refreshDay({ ...p, totalDigs: p.totalDigs || p.dug.length })
+    if (p && ['points', 'coins', 'pickaxes', 'bait', 'premiumBait', 'rod'].every(k => Number.isInteger(p[k as keyof Player]) && Number(p[k as keyof Player]) >= 0) && Array.isArray(p.dug) && Array.isArray(p.history) && Array.isArray(p.coupons) && Array.isArray(p.fish) && p.fish.length === 4) return refreshDay({ ...p, totalDigs: p.totalDigs ?? p.dug.length })
   } catch { /* A fresh demo can recover from unavailable or invalid storage. */ }
   return initial()
 }
@@ -51,10 +48,23 @@ export function buy(current: Player, id: string) {
       return { ...p, [balance]: p[balance] - product.price, [product.field]: p[product.field] + product.quantity, history: log(p, product.name, -product.price, product.currency) }
 }
 export function dig(current: Player, index: number, day: string) {
-
-      const p = refreshDay(current), reward = makeBoard(p.day).tiles[index]
-      if (p.day !== day || !reward || p.pickaxes < 1 || p.dug.includes(index)) return p
-      return { ...p, pickaxes: p.pickaxes - 1, coins: p.coins + reward.coins, dug: [...p.dug, index], totalDigs: p.totalDigs + 1, coupons: reward.coupon ? [...p.coupons, { id: `${p.day}-${index}`, value: reward.coupon, expiry: new Date(Date.now() + 7 * 86400000).toISOString(), redeemed: false }] : p.coupons, history: log(p, reward.kind, reward.coins, 'AC') }
+  const p = refreshDay(current)
+  if (p.day !== day || !Number.isInteger(index) || !p.board.tiles[index] || p.pickaxes < 1 || p.dug.includes(index)) return p
+  const outcome = discoveryAt(p.board, p.dug, p.treasureProgress, index)
+  const next = { ...p, pickaxes: p.pickaxes - 1, dug: [...p.dug, index], totalDigs: p.totalDigs + 1 }
+  if (outcome.type === 'empty') return next
+  const treasure = outcome.treasure
+  const completed = treasure.tileIds.every(id => next.dug.includes(id))
+  next.treasureProgress = { ...p.treasureProgress, [treasure.id]: {
+    revealedTileIds: treasure.tileIds.filter(id => next.dug.includes(id)), completed,
+    claimed: p.treasureProgress[treasure.id]?.claimed || outcome.type === 'reward',
+  } }
+  if (outcome.type !== 'reward') return next
+  const reward = treasure.reward
+  return { ...next, coins: p.coins + reward.coins,
+    coupons: reward.coupon ? [...p.coupons, { id: treasure.id, value: reward.coupon, expiry: new Date(Date.now() + 7 * 86400000).toISOString(), redeemed: false }] : p.coupons,
+    history: log(p, reward.kind, reward.coins, 'AC'),
+  }
 }
 export function catchFish(current: Player, index: number, premium: boolean) {
 
