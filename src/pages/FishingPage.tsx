@@ -1,6 +1,8 @@
 import { motion } from 'framer-motion'
 import { Anchor, Fish, Sparkles, Waves } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAdventure } from '../data/adventure'
 import { Modal, PageHeading } from '../components/common/GameUI'
 
 function PondIllustration() {
@@ -8,11 +10,29 @@ function PondIllustration() {
 }
 
 export default function FishingPage() {
-  const [previewOpen, setPreviewOpen] = useState(false)
+  const { player, catchFish } = useAdventure()
+  const [casting, setCasting] = useState(false)
+  const [premium, setPremium] = useState(false)
+  const [caught, setCaught] = useState<number | null>(null)
+  const locked = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  const varieties = ['Goldfish', 'Blue Tang', 'Koi', 'Golden Fish']
+  const rewards = [10, 20, 50, 100]
+  const available = premium ? player.premiumBait : player.bait
+  function cast() {
+    if (locked.current || available < 1) return
+    locked.current = true
+    const roll = Math.random()
+    const index = roll < (premium ? .3 : .5) ? 0 : roll < (premium ? .6 : .8) ? 1 : roll < (premium ? .88 : .96) ? 2 : 3
+    catchFish(index, premium)
+    setCasting(true)
+    timer.current = setTimeout(() => { setCaught(index); setCasting(false); locked.current = false }, 1800)
+  }
   return <section className="screen">
-    <PageHeading eyebrow="THE QUIET POND" title="Take a little breather" description="Clear water, a wooden dock, and a lovely slow afternoon." aside={<span className="soft-tag bait-count"><Anchor size={15} /> 3 demo bait</span>} />
-    <article className="fishing-feature"><div className="fishing-art-wrap"><div className="pond-sun"><Sparkles size={17} /></div><PondIllustration /><span className="pond-caption"><Waves size={16} /> A peaceful spot by the water</span></div><div className="fishing-action-panel"><p className="eyebrow">THE FISHING SPOT</p><h2>Something might be nibbling.</h2><p className="fishing-description">Your little dock is ready. Fishing is a preview for now, but the pond is all yours to admire.</p><div className="bait-inventory"><span className="bait-icon"><Anchor size={18} /></span><span><small>BAIT IN YOUR BASKET</small><strong>3 jars <i>· demo count</i></strong></span></div><motion.button type="button" className="primary-button" whileTap={{ scale: .97 }} onClick={() => setPreviewOpen(true)}><Fish size={18} /> Cast a line <span className="button-demo">PREVIEW</span></motion.button><small className="fishing-disclaimer">No fishing mechanics or inventory changes are active.</small></div></article>
-    <div className="fish-collection"><div><span className="collection-fish-icon"><Fish size={19} /></span><span><strong>Your fish collection</strong><small>A little wall of memories, coming soon</small></span></div><div className="fish-slots">{[1, 2, 3, 4, 5].map((slot) => <span key={slot}><Fish size={18} /></span>)}</div></div>
-    {previewOpen && <Modal title="The pond is taking a breather" onClose={() => setPreviewOpen(false)}><div className="preview-result"><span className="recipe-art water-art"><Fish size={26} /></span><p>Fishing is not active in this demo, so no bait will be used and no fish will be added.</p></div><button type="button" className="soft-button full-button" onClick={() => setPreviewOpen(false)}>Back to the pond</button></Modal>}
+    <PageHeading eyebrow="THE QUIET POND" title="Fishing Adventure" description="Cast a line, catch a little wonder. Four fish are waiting to be discovered." aside={<span className="soft-tag bait-count"><Anchor size={15} /> {player.bait + player.premiumBait} bait</span>} />
+    <article className="fishing-feature"><div className={`fishing-art-wrap ${casting ? 'casting' : ''}`}><div className="pond-sun"><Sparkles size={17} /></div><PondIllustration /><span className="pond-caption"><Waves size={16} /> {casting ? 'A ripple... a nibble... reel it in!' : 'A peaceful spot by the water'}</span></div><div className="fishing-action-panel"><p className="eyebrow">THE FISHING SPOT</p><h2>{casting ? 'Something is nibbling!' : 'A whole pond of possibilities.'}</h2><p className="fishing-description">Each cast uses one bait. Fish earn Adventure Coins, and your collection stays with you.</p><div className="bait-inventory"><span className="bait-icon"><Anchor size={18} /></span><span><small>YOUR BAIT INVENTORY</small><strong>{player.bait} basic / {player.premiumBait} premium</strong></span></div><label className="fish-choice">Cast with <select value={premium ? 'premium' : 'basic'} disabled={casting} onChange={e => setPremium(e.target.value === 'premium')}><option value="basic">Basic bait</option><option value="premium">Premium bait</option></select></label><motion.button type="button" className="primary-button" whileTap={{ scale: .97 }} disabled={casting || available < 1} onClick={cast}><Fish size={18} />{casting ? 'Reeling in...' : available ? 'Cast a line' : 'No bait of this type'}</motion.button><p><Link className="method-link" to="/market">Get bait & upgrade your rod</Link></p><small className="fishing-disclaimer">Rod level {player.rod} / +{player.rod * 5} AC per catch. All rewards are simulated.</small></div></article>
+    <div className="fish-collection"><div><span className="collection-fish-icon"><Fish size={19} /></span><span><strong>Your fish collection</strong><small>{player.fish.reduce((a, b) => a + b, 0)} fish caught / permanent collection</small></span></div><div className="fish-slots">{varieties.map((name, i) => <span className="caught-fish" key={name}><Fish size={22} style={{ color: ['#e9a052', '#4f9ab9', '#d37d71', '#c7a13b'][i], opacity: player.fish[i] ? 1 : .35 }} /><b>{name}</b><small>{rewards[i]} AC / caught: {player.fish[i]}</small></span>)}</div></div>
+    {caught !== null && <Modal title="A lovely catch!" onClose={() => setCaught(null)}><div className="catch-reveal"><Fish/><h3>{varieties[caught]}</h3><strong>+{rewards[caught]! + player.rod * 5} Adventure Coins</strong><p>Added to your simulated fish collection.</p></div><button type="button" className="primary-button full-button" onClick={() => setCaught(null)}>Back to the pond</button></Modal>}
   </section>
 }
