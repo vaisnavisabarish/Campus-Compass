@@ -1,0 +1,13 @@
+@media (max-width: 760px) {
+  .farm-world {
+    width: 100%;
+    min-width: 0;
+    height: 190px;
+    max-height: none;
+    object-fit: fill;
+  }
+
+  .world-scroll {
+    overflow: hidden;
+  }
+}

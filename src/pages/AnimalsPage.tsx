@@ -1,0 +1,21 @@
+import { Egg, Heart, Milk, Sparkles } from 'lucide-react'
+import { PageHeading } from '../components/common/GameUI'
+
+function ChickenPortrait() {
+  return <svg viewBox="0 0 220 170" className="animal-portrait-svg" role="img" aria-label="Illustration of a little cream-colored hen"><ellipse cx="107" cy="143" rx="71" ry="13" fill="#63844f" opacity=".17" /><circle cx="110" cy="88" r="58" fill="#f6e8c1" /><ellipse cx="103" cy="103" rx="39" ry="28" fill="#fff7de" /><circle cx="125" cy="68" r="22" fill="#fff7de" /><path d="M113 47q10-21 17 1 11-20 18 2" fill="#e97556" /><path d="m145 68 23 7-22 8" fill="#f2a13f" /><circle cx="131" cy="64" r="3" fill="#493b2b" /><path d="M83 94q23-20 39 5-19 24-39-5" fill="#e6c77e" /><path d="m94 127-3 15m30-15 4 15" stroke="#c78238" strokeWidth="5" strokeLinecap="round" /><path d="M68 92q-17-2-10-19" fill="none" stroke="#e9d8a6" strokeWidth="8" strokeLinecap="round" /></svg>
+}
+
+function CowPortrait() {
+  return <svg viewBox="0 0 250 170" className="animal-portrait-svg" role="img" aria-label="Illustration of a gentle white cow with brown spots"><ellipse cx="120" cy="145" rx="83" ry="12" fill="#63844f" opacity=".17" /><rect x="46" y="71" width="142" height="58" rx="25" fill="#fff8e9" /><path d="M57 76q36-5 30 35H51q-12-19 6-35m69-4q28-9 40 14l-25 16q-22-9-15-30" fill="#76664f" /><rect x="167" y="49" width="39" height="55" rx="18" fill="#fff8e9" /><ellipse cx="205" cy="87" rx="21" ry="15" fill="#f2d2bd" /><path d="m170 54-14-19 25 8m16-3 19-16-3 27" fill="#fff8e9" stroke="#d7c6a9" strokeWidth="4" strokeLinejoin="round" /><circle cx="198" cy="70" r="3" fill="#493b2b" /><path d="M82 124v22m35-22v22m39-22v22m20-22v22" stroke="#756650" strokeWidth="8" strokeLinecap="round" /><path d="M46 89q-23 4-18-17" fill="none" stroke="#76664f" strokeWidth="4" strokeLinecap="round" /></svg>
+}
+
+export default function AnimalsPage() {
+  return <section className="screen">
+    <PageHeading eyebrow="THE FARM FAMILY" title="Our little helpers" description="A little care, a lot of happy clucks and moos." aside={<span className="soft-tag"><Heart size={15} /> 2 happy animals</span>} />
+    <div className="animal-card-grid">
+      <article className="animal-card chicken-card"><div className="animal-card-art"><span className="animal-type">THE EARLY BIRD</span><ChickenPortrait /></div><div className="animal-card-info"><div className="animal-card-title"><div><h2>Pepper the hen</h2><p>Curious, cheerful, always peckish.</p></div><span className="mood-bubble"><Heart size={15} fill="currentColor" /></span></div><div className="animal-status"><span className="status-dot" /> Feeling clucky <span className="status-time">Just now</span></div><div className="collect-row"><span className="collect-product"><Egg size={20} /><span><b>1 fresh egg</b><small>Collected and waiting</small></span></span><button type="button" className="soft-button" onClick={() => document.getElementById('animal-collection-note')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>View basket</button></div></div></article>
+      <article className="animal-card cow-card"><div className="animal-card-art"><span className="animal-type">THE GENTLE GIANT</span><CowPortrait /></div><div className="animal-card-info"><div className="animal-card-title"><div><h2>Mo the cow</h2><p>Slow mornings and the softest moo.</p></div><span className="mood-bubble"><Heart size={15} fill="currentColor" /></span></div><div className="animal-status"><span className="status-dot" /> Having a lovely day <span className="status-time">Just now</span></div><div className="collect-row"><span className="collect-product milk-product"><Milk size={20} /><span><b>1 bottle of milk</b><small>Collected and waiting</small></span></span><button type="button" className="soft-button" onClick={() => document.getElementById('animal-collection-note')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>View basket</button></div></div></article>
+    </div>
+    <article id="animal-collection-note" className="collection-summary"><div className="summary-icon"><Sparkles size={19} /></div><div><strong>A little something from the barn</strong><p>Your demo basket has an egg and a bottle of milk. Collection is just a preview for now.</p></div><span className="demo-chip">DEMO INVENTORY</span></article>
+  </section>
+}
