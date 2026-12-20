@@ -8,10 +8,7 @@ export function dayKey(date = new Date()) {
 export type Coupon = { id: string; value: number; expiry: string; redeemed: boolean }
 type Entry = { id: string; title: string; amount: number; currency: 'SP' | 'AC'; status: 'Approved' | 'Pending' }
 export type Player = { points: number; coins: number; pickaxes: number; bait: number; premiumBait: number; rod: number; fish: number[]; coupons: Coupon[]; history: Entry[]; day: string; dug: number[]; totalDigs: number; board: TreasureBoard; treasureProgress: Record<string, TreasureProgress> }
-const initial = (): Player => ({ points: 500, coins: 250, pickaxes: 5, bait: 3, premiumBait: 0, rod: 0, fish: [0, 0, 0, 0], coupons: [], day: dayKey(), dug: [], totalDigs: 0, board: makeBoard(dayKey()), treasureProgress: {}, history: [
-  { id: 'welcome', title: 'Welcome demo balance', amount: 500, currency: 'SP', status: 'Approved' },
-  { id: 'coins', title: 'Starter adventure balance', amount: 250, currency: 'AC', status: 'Approved' },
-  { id: 'pending', title: 'Quality recommendation · simulated', amount: 40, currency: 'SP', status: 'Pending' },
+export const initial = (): Player => ({ points: 0, coins: 0, pickaxes: 5, bait: 3, premiumBait: 0, rod: 0, fish: [0, 0, 0, 0], coupons: [], day: dayKey(), dug: [], totalDigs: 0, board: makeBoard(dayKey()), treasureProgress: {}, history: [
 ] })
 export function refreshDay(p: Player, day = dayKey()): Player {
   if (p.day !== day) return { ...p, day, dug: [], board: makeBoard(day), treasureProgress: {} }
@@ -23,19 +20,20 @@ export function refreshDay(p: Player, day = dayKey()): Player {
   }
   return p
 }
-export function readPlayer(): Player {
+export const storageKey = (userKey?: string) => userKey ? `swiggy-adventures-v1:${userKey}` : 'swiggy-adventures-v1'
+export function readPlayer(userKey?: string): Player {
   try {
-    const p = JSON.parse(localStorage.getItem('swiggy-adventures-v1') || 'null') as Player | null
+    const p = JSON.parse(localStorage.getItem(storageKey(userKey)) || 'null') as Player | null
     if (p && ['points', 'coins', 'pickaxes', 'bait', 'premiumBait', 'rod'].every(k => Number.isInteger(p[k as keyof Player]) && Number(p[k as keyof Player]) >= 0) && Array.isArray(p.dug) && Array.isArray(p.history) && Array.isArray(p.coupons) && Array.isArray(p.fish) && p.fish.length === 4) return refreshDay({ ...p, totalDigs: p.totalDigs ?? p.dug.length })
   } catch { /* A fresh demo can recover from unavailable or invalid storage. */ }
   return initial()
 }
 export const products = [
-  { id: 'axe1', name: 'Single pickaxe', detail: 'One more discovery', price: 10, currency: 'SP', field: 'pickaxes', quantity: 1, category: 'Treasure Hunt' },
-  { id: 'axe5', name: '5 pickaxes', detail: 'The little explorer bundle', price: 45, currency: 'SP', field: 'pickaxes', quantity: 5, category: 'Treasure Hunt' },
-  { id: 'axe10', name: '10 pickaxes', detail: 'A pocketful of possibilities', price: 85, currency: 'SP', field: 'pickaxes', quantity: 10, category: 'Treasure Hunt' },
-  { id: 'bait', name: 'Basic bait', detail: 'Three casts at the quiet pond', price: 15, currency: 'SP', field: 'bait', quantity: 3, category: 'Fishing' },
-  { id: 'premium', name: 'Premium bait', detail: 'Three casts with better rare-fish odds', price: 30, currency: 'SP', field: 'premiumBait', quantity: 3, category: 'Fishing' },
+  { id: 'axe1', name: 'Single pickaxe', detail: 'One more discovery', price: 10, currency: 'AC', field: 'pickaxes', quantity: 1, category: 'Treasure Hunt' },
+  { id: 'axe5', name: '5 pickaxes', detail: 'The little explorer bundle', price: 45, currency: 'AC', field: 'pickaxes', quantity: 5, category: 'Treasure Hunt' },
+  { id: 'axe10', name: '10 pickaxes', detail: 'A pocketful of possibilities', price: 85, currency: 'AC', field: 'pickaxes', quantity: 10, category: 'Treasure Hunt' },
+  { id: 'bait', name: 'Basic bait', detail: 'Three casts at the quiet pond', price: 15, currency: 'AC', field: 'bait', quantity: 3, category: 'Fishing' },
+  { id: 'premium', name: 'Premium bait', detail: 'Three casts with better rare-fish odds', price: 30, currency: 'AC', field: 'premiumBait', quantity: 3, category: 'Fishing' },
   { id: 'rod', name: 'Rod upgrade', detail: 'Permanent +5 AC per catch · max level 3', price: 150, currency: 'AC', field: 'rod', quantity: 1, category: 'Fishing' },
 ] as const
 const log = (p: Player, title: string, amount: number, currency: 'SP' | 'AC') => [{ id: crypto.randomUUID(), title, amount, currency, status: 'Approved' as const }, ...p.history]
@@ -43,7 +41,7 @@ export function buy(current: Player, id: string) {
     const product = products.find(item => item.id === id)
     if (!product) return current
 
-      const p = refreshDay(current), balance = product.currency === 'SP' ? 'points' : 'coins'
+      const p = refreshDay(current), balance = 'coins'
       if (p[balance] < product.price || (product.field === 'rod' && p.rod >= 3)) return p
       return { ...p, [balance]: p[balance] - product.price, [product.field]: p[product.field] + product.quantity, history: log(p, product.name, -product.price, product.currency) }
 }

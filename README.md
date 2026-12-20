@@ -27,3 +27,24 @@ npm run dev
 - Real rewards require an authorized Swiggy backend and eligibility checks. This prototype has no account synchronization or production reward integration.
 
 The verification script includes 365-day placement and economy checks, both digging orders for horizontal and vertical pairs, irregular layouts, empty discoveries, duplicate claims, partial/completed reloads, midnight resets and legacy-save migration. Its Vite cache is separate from the running app.
+
+---
+
+# Plate Quest (Swiggy Food for Thought 2.0)
+
+Eat. Recommend. Earn. Students post bill-verified restaurant picks and reviews and earn **coins**. Games pay coins too. Coins buy gear in the Game Shop, and can be converted (manually) to **Swiggy Points** (1 coin = 5 points), and points to **rupees** (200 points = ₹1) for use in the Swiggy app. Everything is behind login; the first screen is the login page and the landing page after login is My Activity.
+
+## Run locally
+1. Create an empty Postgres database (pgAdmin) and put its URL in `server/.env` (copy `server/.env.example`).
+2. `npm install && npm run setup:server` (tables + restaurants + sample posts), then `npm run dev:all`. Open http://localhost:5173.
+3. With no `SMTP_URL`, the login code is printed in the API terminal instead of emailed.
+4. Install `tesseract` for bill OCR (`brew install tesseract` / `apt install tesseract-ocr`). API tests: `npm --prefix server test`.
+
+## Deploy (one server)
+`npm run build` makes `dist/`; the Express server serves it together with `/api`. The included `Dockerfile` does this and installs tesseract; `render.yaml` is a ready Render blueprint (web service + Postgres).
+- Set `DATABASE_URL`, `SECRET_PEPPER` (long random, never change), `SMTP_URL` (Gmail app password, Brevo, SendGrid or Resend SMTP), `MAIL_FROM`, `ALLOWED_ORIGIN` (your site URL).
+- `NODE_ENV=production` only accepts college emails (`.edu`, `.ac.in`, `.edu.in` ... override with `ALLOWED_EMAIL_SUFFIXES`), refuses to start without SMTP and a real pepper, and seeds only the restaurant catalogue (no sample posts).
+- Add restaurants by inserting into `restaurants` / `dishes`. Put the official Swiggy logo at `public/swiggy-logo.svg` to replace the placeholder pin.
+
+## Rules (`server/src/config.js`)
+Review +10 coins, recommendation +20, +30 to the recommender per review of their pick (max 10 per pick, 150/day), welcome +20. Game winnings are credited to the wallet (max 250 per win, 1500/day). Bills must OCR-match the restaurant, be under 14 days old, and unused. Only college, a scrambled email/roll number and a fun name are stored; bill photos are deleted after reading.
