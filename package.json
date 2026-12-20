@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:api": "npm --prefix server run dev",
+    "dev:all": "concurrently -n web,api -c orange,green \"npm run dev\" \"npm run dev:api\"",
+    "setup:server": "npm --prefix server install && npm --prefix server run db:seed"
   },
   "dependencies": {
     "framer-motion": "^15.0.3",
@@ -25,6 +28,7 @@
     "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
-    "vite": "^8.4.3"
+    "vite": "^8.4.3",
+    "concurrently": "^9.1.0"
   }
 }
